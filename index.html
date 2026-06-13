@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ストレッチルーチン タイマー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif; }
+  .big-time { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body class="bg-emerald-50 text-slate-800 min-h-screen">
+<div class="max-w-3xl mx-auto p-4 space-y-5">
+  <header class="space-y-1">
+    <h1 class="text-2xl font-bold">ストレッチルーチン タイマー</h1>
+    <p class="text-sm text-slate-600">プリセット 10 種（首肩/腰/脚/全身 4 系統）+ カスタムルーチン作成（最大 15 種目）+ カウントダウン音声 + 累計実施分 + 30 日記録。</p>
+    <div role="note" aria-label="医学的免責" class="bg-amber-50 border border-amber-300 text-amber-900 rounded p-3 text-sm">
+      本アプリは<strong>医学的助言ではありません</strong>。<strong>痛みを感じたら直ちに中止</strong>してください。腰痛・関節疾患・心疾患などの既往症ある方、妊娠中の方、術後の方は事前に医師にご相談ください。反動を付けず、呼吸を止めず行ってください。
+    </div>
+  </header>
+
+  <section aria-labelledby="presets-h" class="bg-white rounded shadow p-4 space-y-3">
+    <h2 id="presets-h" class="font-semibold">プリセットルーチン</h2>
+    <div id="preset-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+  </section>
+
+  <section aria-labelledby="builder-h" class="bg-white rounded shadow p-4 space-y-3">
+    <h2 id="builder-h" class="font-semibold">カスタムルーチン作成（最大 15 種目）</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+      <label class="text-sm sm:col-span-2">
+        ストレッチ名
+        <input type="text" id="b-name" maxlength="40" class="border rounded p-2 w-full mt-1" placeholder="例: 首回し" />
+      </label>
+      <label class="text-sm">
+        秒数
+        <input type="number" min="5" max="180" step="5" id="b-sec" class="border rounded p-2 w-full mt-1" value="30" />
+      </label>
+      <button id="b-add" class="bg-emerald-600 text-white px-3 py-2 rounded">追加</button>
+    </div>
+    <ul id="builder-list" class="text-sm divide-y border rounded"></ul>
+    <div class="flex gap-2 flex-wrap">
+      <input type="text" id="save-name" maxlength="30" class="border rounded p-2" placeholder="お気に入り名（最大5件保存）" />
+      <button id="save-fav" class="bg-sky-700 text-white px-3 py-2 rounded">お気に入りに保存</button>
+      <button id="run-builder" class="bg-emerald-700 text-white px-3 py-2 rounded">このルーチンを開始</button>
+      <button id="clear-builder" class="bg-slate-200 text-slate-800 px-3 py-2 rounded">リセット</button>
+    </div>
+    <div>
+      <h3 class="text-sm font-semibold mt-2">お気に入り</h3>
+      <div id="fav-list" class="flex flex-wrap gap-2 mt-1"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="runner-h" class="bg-white rounded shadow p-4 space-y-3" id="runner" hidden>
+    <h2 id="runner-h" class="font-semibold">実行中: <span id="run-title">-</span></h2>
+    <div class="text-center space-y-2">
+      <div class="text-sm text-slate-600">種目 <span id="run-idx">0</span> / <span id="run-total">0</span></div>
+      <div id="run-name" class="text-xl font-bold">-</div>
+      <div id="run-time" class="big-time text-6xl font-extrabold text-emerald-700">00</div>
+      <div class="w-full bg-slate-200 rounded h-3" aria-hidden="true"><div id="run-bar" class="bg-emerald-600 h-3 rounded" style="width:0%"></div></div>
+      <div class="flex gap-2 justify-center flex-wrap">
+        <button id="run-pause" class="bg-amber-600 text-white px-3 py-2 rounded">一時停止</button>
+        <button id="run-next" class="bg-sky-700 text-white px-3 py-2 rounded">次の種目へ</button>
+        <button id="run-stop" class="bg-red-600 text-white px-3 py-2 rounded">中止</button>
+      </div>
+      <label class="text-sm inline-flex items-center gap-2">
+        <input type="checkbox" id="sound-on" checked /> 音声カウント有効
+      </label>
+    </div>
+  </section>
+
+  <section aria-labelledby="kpi-h" class="bg-white rounded shadow p-4 space-y-3">
+    <h2 id="kpi-h" class="font-semibold">実施記録</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div class="border rounded p-3"><div class="text-xs text-slate-500">本日実施分</div><div id="kpi-today" class="text-xl font-bold">0 分</div></div>
+      <div class="border rounded p-3"><div class="text-xs text-slate-500">30 日累計</div><div id="kpi-30sum" class="text-xl font-bold">0 分</div></div>
+      <div class="border rounded p-3"><div class="text-xs text-slate-500">実施日数 / 30 日</div><div id="kpi-30days" class="text-xl font-bold">0 日</div></div>
+    </div>
+    <details>
+      <summary class="text-sm cursor-pointer">直近 30 日の日別記録</summary>
+      <ul id="hist-list" class="text-sm mt-2 space-y-1 max-h-48 overflow-y-auto"></ul>
+    </details>
+    <button id="clear-hist" class="bg-red-600 text-white px-3 py-2 rounded text-sm">記録を全削除</button>
+  </section>
+
+  <footer class="text-xs text-slate-500 pt-2">医学的助言ではありません。痛みを感じたら中止し、既往症ある方は医師相談。データは localStorage のみで外部送信なし。</footer>
+</div>
+
+<script>
+(function(){
+  const PFX = 'stretch-routine-v1:';
+  const KEY_FAV = PFX+'favs';
+  const KEY_HIST = PFX+'history';
+
+  // --- Preset routines (一般名のみ・商標含まず) ---
+  const PRESETS = [
+    { id:'neck-light', cat:'首肩', name:'首・肩ライト (3種・約 2 分)', items:[
+      {name:'首ゆっくり回し', sec:30},
+      {name:'肩すくめストレッチ', sec:30},
+      {name:'肩甲骨寄せ', sec:30},
+    ]},
+    { id:'neck-deep', cat:'首肩', name:'首・肩ディープ (3種・約 3 分)', items:[
+      {name:'首横倒し（左右）', sec:45},
+      {name:'肩甲骨ストレッチ', sec:45},
+      {name:'胸開きストレッチ', sec:60},
+    ]},
+    { id:'waist-light', cat:'腰', name:'腰回りライト (2種・約 1.5 分)', items:[
+      {name:'体側伸ばし（左右）', sec:45},
+      {name:'前屈リラックス', sec:45},
+    ]},
+    { id:'waist-deep', cat:'腰', name:'腰回りディープ (3種・約 3 分)', items:[
+      {name:'腰ひねり（左右）', sec:60},
+      {name:'キャットアンドカウ', sec:60},
+      {name:'チャイルドポーズ', sec:60},
+    ]},
+    { id:'leg-light', cat:'脚', name:'脚ライト (3種・約 2.5 分)', items:[
+      {name:'ふくらはぎ伸ばし', sec:30},
+      {name:'太もも前面ストレッチ', sec:45},
+      {name:'もも裏ストレッチ', sec:45},
+    ]},
+    { id:'leg-deep', cat:'脚', name:'脚ディープ (3種・約 3.5 分)', items:[
+      {name:'股関節開き', sec:60},
+      {name:'もも裏ディープ', sec:60},
+      {name:'お尻ストレッチ', sec:60},
+    ]},
+    { id:'full-short', cat:'全身', name:'全身ショート (3種・約 2 分)', items:[
+      {name:'背伸び全身', sec:30},
+      {name:'体側伸ばし', sec:45},
+      {name:'前屈', sec:45},
+    ]},
+    { id:'full-mid', cat:'全身', name:'全身ミドル (3種・約 4 分)', items:[
+      {name:'肩甲骨ストレッチ', sec:60},
+      {name:'股関節開き', sec:60},
+      {name:'チャイルドポーズ', sec:60},
+    ]},
+    { id:'morning', cat:'全身', name:'朝の目覚めルーチン (3種・約 2.5 分)', items:[
+      {name:'背伸び', sec:30},
+      {name:'首ゆっくり回し', sec:45},
+      {name:'体側伸ばし', sec:60},
+    ]},
+    { id:'evening', cat:'全身', name:'就寝前リラックス (3種・約 4 分)', items:[
+      {name:'チャイルドポーズ', sec:90},
+      {name:'仰向け膝抱え', sec:60},
+      {name:'深呼吸', sec:60},
+    ]},
+  ];
+
+  // --- State ---
+  let builder = []; // [{name, sec}]
+  let runner = null; // {items, idx, remain, timer, paused, title}
+
+  // --- Storage ---
+  function loadFavs(){ try { return JSON.parse(localStorage.getItem(KEY_FAV)||'[]'); } catch(_) { return []; } }
+  function saveFavs(a){ localStorage.setItem(KEY_FAV, JSON.stringify(a.slice(0,5))); }
+  function loadHist(){ try { return JSON.parse(localStorage.getItem(KEY_HIST)||'{}'); } catch(_) { return {}; } }
+  function saveHist(o){ localStorage.setItem(KEY_HIST, JSON.stringify(o)); }
+  function todayStr(){ const d=new Date(); const z=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
+  function dateOffset(days){ const d=new Date(); d.setDate(d.getDate()+days); const z=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
+
+  // --- Audio (Web Audio API beep) ---
+  let ac = null;
+  function ensureAC(){
+    if (!ac) {
+      try { ac = new (window.AudioContext||window.webkitAudioContext)(); } catch(_) { ac = null; }
+    }
+    return ac;
+  }
+  function beep(kind){ // 'short' | 'long'
+    if (!document.getElementById('sound-on').checked) return;
+    const c = ensureAC(); if (!c) return;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = 'sine';
+    o.frequency.value = kind==='long'? 660 : 880;
+    const dur = kind==='long'? 0.45 : 0.12;
+    g.gain.value = 0.0001;
+    o.connect(g); g.connect(c.destination);
+    const t0 = c.currentTime;
+    g.gain.exponentialRampToValueAtTime(0.2, t0+0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    o.start(t0); o.stop(t0+dur+0.02);
+  }
+
+  // --- Render ---
+  function renderPresets(){
+    const root = document.getElementById('preset-list');
+    root.innerHTML = PRESETS.map(p => {
+      const totalSec = p.items.reduce((s,i)=>s+i.sec,0);
+      return `<button data-preset="${p.id}" class="text-left border rounded p-3 hover:bg-emerald-50">
+        <div class="text-xs text-emerald-700 font-semibold">${p.cat}</div>
+        <div class="font-semibold">${p.name}</div>
+        <div class="text-xs text-slate-500">合計 ${totalSec} 秒 / ${p.items.length} 種目</div>
+      </button>`;
+    }).join('');
+    root.querySelectorAll('button[data-preset]').forEach(b => {
+      b.addEventListener('click', () => {
+        const p = PRESETS.find(x=>x.id===b.dataset.preset);
+        if (p) startRunner(p.name, p.items.slice());
+      });
+    });
+  }
+
+  function renderBuilder(){
+    const ul = document.getElementById('builder-list');
+    if (builder.length===0) { ul.innerHTML = '<li class="p-2 text-slate-500">未登録</li>'; return; }
+    ul.innerHTML = builder.map((it,i) => `
+      <li class="p-2 flex items-center justify-between">
+        <span><span class="text-xs text-slate-500">#${i+1}</span> ${escapeHTML(it.name)} <span class="text-slate-500 text-xs">/ ${it.sec}秒</span></span>
+        <span>
+          <button data-up="${i}" class="text-slate-600 underline text-xs mr-1" ${i===0?'disabled':''}>↑</button>
+          <button data-dn="${i}" class="text-slate-600 underline text-xs mr-1" ${i===builder.length-1?'disabled':''}>↓</button>
+          <button data-rm="${i}" class="text-red-600 underline text-xs">削除</button>
+        </span>
+      </li>`).join('');
+    ul.querySelectorAll('button[data-rm]').forEach(b => b.addEventListener('click', ()=>{ builder.splice(parseInt(b.dataset.rm,10),1); renderBuilder(); }));
+    ul.querySelectorAll('button[data-up]').forEach(b => b.addEventListener('click', ()=>{
+      const i = parseInt(b.dataset.up,10); if (i>0) { [builder[i-1],builder[i]]=[builder[i],builder[i-1]]; renderBuilder(); }
+    }));
+    ul.querySelectorAll('button[data-dn]').forEach(b => b.addEventListener('click', ()=>{
+      const i = parseInt(b.dataset.dn,10); if (i<builder.length-1) { [builder[i+1],builder[i]]=[builder[i],builder[i+1]]; renderBuilder(); }
+    }));
+  }
+
+  function escapeHTML(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  function renderFavs(){
+    const favs = loadFavs();
+    const root = document.getElementById('fav-list');
+    if (favs.length===0) { root.innerHTML = '<span class="text-slate-500 text-sm">未保存</span>'; return; }
+    root.innerHTML = favs.map((f,i) => `
+      <span class="inline-flex items-center gap-1 border rounded px-2 py-1 text-sm">
+        <button data-load="${i}" class="underline text-sky-700">${escapeHTML(f.name)}</button>
+        <span class="text-xs text-slate-500">(${f.items.length})</span>
+        <button data-fav-rm="${i}" class="text-red-600 text-xs">×</button>
+      </span>`).join('');
+    root.querySelectorAll('button[data-load]').forEach(b => b.addEventListener('click', () => {
+      const f = loadFavs()[parseInt(b.dataset.load,10)];
+      if (f) { builder = f.items.slice(0,15).map(x=>({name:x.name, sec:x.sec})); renderBuilder(); }
+    }));
+    root.querySelectorAll('button[data-fav-rm]').forEach(b => b.addEventListener('click', () => {
+      const a = loadFavs(); a.splice(parseInt(b.dataset.favRm,10),1); saveFavs(a); renderFavs();
+    }));
+  }
+
+  function renderKpi(){
+    const hist = loadHist();
+    const today = todayStr();
+    const todayMin = Math.round((hist[today]||0)/60);
+    document.getElementById('kpi-today').textContent = todayMin+' 分';
+    let sum=0, days=0;
+    for (let i=0;i<30;i++){
+      const d = dateOffset(-i);
+      if (hist[d]) { sum += hist[d]; days++; }
+    }
+    document.getElementById('kpi-30sum').textContent = Math.round(sum/60)+' 分';
+    document.getElementById('kpi-30days').textContent = days+' 日';
+    const ul = document.getElementById('hist-list');
+    const rows = [];
+    for (let i=0;i<30;i++){
+      const d = dateOffset(-i);
+      if (hist[d]) rows.push(`<li class="flex justify-between border-b py-1"><span>${d}</span><span>${Math.round(hist[d]/60)} 分</span></li>`);
+    }
+    ul.innerHTML = rows.length? rows.join('') : '<li class="text-slate-500">記録なし</li>';
+  }
+
+  // --- Runner ---
+  function startRunner(title, items){
+    if (!items || items.length===0) { alert('種目がありません'); return; }
+    items = items.slice(0,15);
+    runner = { title, items, idx:0, remain: items[0].sec, timer:null, paused:false, accruedSec:0 };
+    document.getElementById('runner').hidden = false;
+    document.getElementById('run-title').textContent = title;
+    document.getElementById('run-total').textContent = items.length;
+    document.getElementById('runner').scrollIntoView({behavior:'smooth', block:'start'});
+    ensureAC(); // unlock
+    beep('long');
+    tickShow();
+    runner.timer = setInterval(tick, 1000);
+  }
+  function tickShow(){
+    if (!runner) return;
+    document.getElementById('run-idx').textContent = runner.idx+1;
+    document.getElementById('run-name').textContent = runner.items[runner.idx].name;
+    document.getElementById('run-time').textContent = String(runner.remain).padStart(2,'0');
+    const total = runner.items[runner.idx].sec;
+    document.getElementById('run-bar').style.width = Math.round((total-runner.remain)*100/total)+'%';
+  }
+  function tick(){
+    if (!runner || runner.paused) return;
+    runner.remain -= 1;
+    runner.accruedSec += 1;
+    if (runner.remain<=0) {
+      beep('long');
+      runner.idx += 1;
+      if (runner.idx >= runner.items.length) {
+        finishRunner();
+        return;
+      }
+      runner.remain = runner.items[runner.idx].sec;
+    } else if (runner.remain<=3) {
+      beep('short');
+    }
+    tickShow();
+  }
+  function finishRunner(){
+    if (!runner) return;
+    clearInterval(runner.timer);
+    const sec = runner.accruedSec;
+    const hist = loadHist();
+    const d = todayStr();
+    hist[d] = (hist[d]||0) + sec;
+    saveHist(hist);
+    document.getElementById('runner').hidden = true;
+    runner = null;
+    renderKpi();
+    alert('ルーチン完了。お疲れさまでした。');
+  }
+
+  document.getElementById('run-pause').addEventListener('click', () => {
+    if (!runner) return;
+    runner.paused = !runner.paused;
+    document.getElementById('run-pause').textContent = runner.paused? '再開' : '一時停止';
+  });
+  document.getElementById('run-next').addEventListener('click', () => {
+    if (!runner) return;
+    runner.remain = 1; // next tick triggers move
+    tick();
+  });
+  document.getElementById('run-stop').addEventListener('click', () => {
+    if (!runner) return;
+    if (!confirm('ルーチンを中止します。よろしいですか？（実施分は記録されます）')) return;
+    finishRunner();
+  });
+
+  // --- Builder events ---
+  document.getElementById('b-add').addEventListener('click', () => {
+    const name = document.getElementById('b-name').value.trim();
+    const sec = parseInt(document.getElementById('b-sec').value,10);
+    if (!name) { alert('ストレッチ名を入力してください'); return; }
+    if (!Number.isFinite(sec) || sec<5 || sec>180) { alert('秒数は 5〜180 で入力してください'); return; }
+    if (builder.length>=15) { alert('最大 15 種目です'); return; }
+    builder.push({name, sec});
+    document.getElementById('b-name').value = '';
+    renderBuilder();
+  });
+  document.getElementById('clear-builder').addEventListener('click', () => {
+    if (builder.length===0 || confirm('カスタムルーチンをリセットします。')) { builder = []; renderBuilder(); }
+  });
+  document.getElementById('save-fav').addEventListener('click', () => {
+    const name = document.getElementById('save-name').value.trim();
+    if (!name) { alert('お気に入り名を入力してください'); return; }
+    if (builder.length===0) { alert('種目が空です'); return; }
+    const favs = loadFavs();
+    favs.unshift({name, items: builder.slice()});
+    saveFavs(favs);
+    document.getElementById('save-name').value = '';
+    renderFavs();
+  });
+  document.getElementById('run-builder').addEventListener('click', () => {
+    if (builder.length===0) { alert('カスタムルーチンに種目を追加してください'); return; }
+    startRunner('カスタムルーチン', builder.slice());
+  });
+  document.getElementById('clear-hist').addEventListener('click', () => {
+    if (confirm('実施記録を全削除します。お気に入りは残ります。')) {
+      localStorage.removeItem(KEY_HIST);
+      renderKpi();
+    }
+  });
+
+  // --- Init ---
+  renderPresets();
+  renderBuilder();
+  renderFavs();
+  renderKpi();
+})();
+</script>
+</body>
+</html>
